@@ -2,39 +2,69 @@
 Cerebro de Biosfera — ejecución completa.
 
 Uso:
-    python ejecutar.py "ruta/BASE DE DATOS BIOSFERA.xlsx"
+    python ejecutar.py "BASE DE DATOS BIOSFERA.xlsx" \
+        --volquetas "Relación Volquetas.xlsx" --flujo "FLUJO DE CAJA BIOSFERA 2026.xlsx"
     python ejecutar.py --ejemplo          # con datos simulados
 
-Genera salidas/tablero_biosfera.html y salidas/diario_limpio.csv
+Solo la base es obligatoria; volquetas y flujo de caja agregan rendimiento
+de la tierra y finanzas. Genera salidas/tablero_biosfera.html y
+salidas/diario_limpio.csv
 """
 import argparse
 import os
 import sys
+import warnings
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+warnings.filterwarnings("ignore", module="openpyxl")
 
+from cerebro import alertas as al  # noqa: E402
+from cerebro import finanzas  # noqa: E402
 from cerebro import indicadores as ind  # noqa: E402
 from cerebro import ingesta, prediccion, spc, tablero  # noqa: E402
+
+
+def mejor_prediccion(ops, lectura):
+    """Prueba la predicción con y sin las variables de contexto y se queda con la que más mejora a la regla simple."""
+    variantes = [("base", None, None, None)]
+    if len(lectura.asistencia):
+        variantes.append(("personas", lectura.asistencia, None, lectura.asistencia["fecha"].min()))
+    if len(lectura.materia_prima):
+        desde = lectura.materia_prima["fecha"].sort_values().iloc[min(30, len(lectura.materia_prima) - 1)]
+        variantes.append(("tierra", None, lectura.materia_prima, desde))
+    mejor, mejor_ganancia = None, -1e9
+    for nombre, asis, mp, desde in variantes:
+        o = prediccion.agregar_contexto(ops, asis, mp, desde)
+        if len(o) < 60:
+            continue
+        r = prediccion.evaluar(o)
+        e = r["error_medio_kg"]
+        ganancia = 1 - min(e.values()) / e["Ingenuo (promedio 5 días)"]
+        if ganancia > mejor_ganancia:
+            mejor, mejor_ganancia = r, ganancia
+    return mejor
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("xlsx", nargs="?", help="Base de datos de la planta (.xlsx)")
+    ap.add_argument("--volquetas", help="Relación de volquetas (.xlsx, hoja 'Ingreso Tierra')")
+    ap.add_argument("--flujo", help="Flujo de caja (.xlsx)")
     ap.add_argument("--ejemplo", action="store_true", help="Usar datos simulados")
     ap.add_argument("--salida", default="salidas")
     args = ap.parse_args()
 
+    os.makedirs(args.salida, exist_ok=True)
     if args.ejemplo:
         from generar_ejemplo import generar
         args.xlsx = generar(os.path.join(args.salida, "ejemplo_base.xlsx"))
     if not args.xlsx:
         ap.error("indique la ruta del .xlsx o use --ejemplo")
-    os.makedirs(args.salida, exist_ok=True)
 
-    lectura = ingesta.leer_libro(args.xlsx)
+    lectura = ingesta.leer_libro(args.xlsx, args.volquetas)
     lectura.diario.to_csv(os.path.join(args.salida, "diario_limpio.csv"), index=False)
 
-    men = ind.mensual(lectura.diario)
+    men = ind.mensual(lectura.diario, lectura.materia_prima, lectura.asistencia)
     ops = ind.diarios_operativos(lectura.diario)
     cartas = [
         (spc.carta_imr(ops["recuperado_kg"].where(ops["recuperado_kg"] > 0), "recuperado"),
@@ -43,19 +73,27 @@ def main():
          "Material clasificado por día (kg)"),
     ]
     precio = ind.precio_por_despacho(lectura.diario)
-    precio_carta = spc.carta_imr(precio, "precio") if len(precio) >= 8 else None
+    precio_carta = spc.carta_imr(precio, "precio", base=min(30, len(precio))) if len(precio) >= 8 else None
     wip = ind.inventario_en_proceso(lectura.diario)
-    pred = prediccion.evaluar(ops[ops["recuperado_kg"] > 0])
+    pred = mejor_prediccion(ops[ops["recuperado_kg"] > 0], lectura)
     rend = ind.rendimiento_tierra(lectura.diario, lectura.materia_prima)
     totales = ingesta.comparar_totales(lectura)
 
+    fin = cat = None
+    if args.flujo:
+        flujo = finanzas.leer_flujo(args.flujo)
+        fin, cat = finanzas.resumen_mensual(flujo), finanzas.egresos_por_categoria(flujo)
+    alertas = al.generar(men, fin)
+
     ruta = tablero.generar(lectura, men, cartas, precio_carta, wip, pred, rend, totales,
-                           os.path.join(args.salida, "tablero_biosfera.html"))
+                           os.path.join(args.salida, "tablero_biosfera.html"),
+                           alertas=alertas, fin=fin, cat=cat)
 
     print(f"Días leídos: {len(lectura.diario)}  |  problemas de datos: {len(lectura.hallazgos)}")
-    for c, _ in cartas:
-        print("  ", c.resumen)
-    print("Error de predicción (kg):", {k: round(v) for k, v in pred["error_medio_kg"].items()})
+    for a in alertas:
+        print(f"  [{a['nivel']}] {a['titulo']}")
+    print("Predicción con:", pred.get("variables") or "solo historia",
+          {k: round(v) for k, v in pred["error_medio_kg"].items()})
     if rend:
         print(f"Rendimiento: {rend['kg_recuperado_por_tonelada']:.1f} kg recuperados por tonelada de tierra")
     print("Tablero:", ruta)

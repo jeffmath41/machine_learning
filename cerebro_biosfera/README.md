@@ -12,6 +12,8 @@ cambiarle el formato.
 | Sentidos | `cerebro/ingesta.py` | Lee "DATOS DIARIOS" y "MATERIA PRIMA", limpia, y lista cada problema de captura (números o fechas como texto, años mal digitados, etapas sin registrar, totales que no cuadran) |
 | Memoria | `cerebro/indicadores.py` | Kg por día, mensual, precio por kg despachado, material en proceso, kg recuperados por tonelada de tierra |
 | Corteza | `cerebro/spc.py` | Cartas de control I-MR de Shewhart con reglas Western Electric; capacidad (Cpk) frente a metas |
+| Finanzas | `cerebro/finanzas.py` | Flujo de caja bancario: ventas, otros ingresos, egresos por categoría, egreso y venta por kg recuperado |
+| Alertas | `cerebro/alertas.py` | Reglas explicables: caída de precio, productividad por persona, rendimiento de la tierra, caja negativa, ventas en baja |
 | Predicción | `cerebro/prediccion.py` | Compara regla ingenua, regresión lineal y red con capa oculta, evaluadas en días que no vieron |
 | Decisión | `cerebro/tablero.py` | Tablero HTML autocontenido con hallazgos y acciones de la semana |
 
@@ -19,17 +21,19 @@ Relación con los 5 hemisferios del mapa "Cerebro Central de Biosfera":
 
 | Hemisferio | Fase 1 (este código) | Fase siguiente |
 |---|---|---|
-| Logística de entrada | Viajes, toneladas y densidad (hoja MATERIA PRIMA) | Registro de todos los viajes; carta de densidad por proveedor |
-| Planta y procesamiento | Recuperado, limpio, clasificado, chatarra, material en proceso | Horas de Eddy/trommel, paros, kg por máquina |
-| Finanzas y costos | Valor y precio por kg despachado | Costo por kg (tierra, acarreo, arriendo, nómina) y margen por material |
-| Talento humano | — | Rendimiento por clasificadora (kg limpios/hora) con cartas p/u, sin ranking punitivo |
+| Logística de entrada | Viajes y toneladas (MATERIA PRIMA + relación de volquetas); kg recuperados por tonelada | Origen y humedad de cada viaje; carta de densidad por proveedor |
+| Planta y procesamiento | Recuperado, limpio, clasificado, chatarra, material en proceso, novedades (columna A) | Horas de Eddy/trommel, paros, kg por máquina |
+| Finanzas y costos | Precio por kg despachado; flujo de caja bancario por categoría | Caja en efectivo; margen por material |
+| Talento humano | Personas presentes por día y kg por persona-día (sin nombres) | Rendimiento por puesto, sin ranking punitivo |
 | Legal y ambiental | — | Alertas de vencimientos (licencia CVC, PSB 01-PL-25) |
 
 ## Uso
 
 ```bash
 pip install -r ../requirements.txt
-python ejecutar.py "ruta/BASE DE DATOS BIOSFERA.xlsx"   # datos reales
+python ejecutar.py "BASE DE DATOS BIOSFERA - turnos y asistencias.xlsx" \
+    --volquetas "2026_05_01 al 2026_11_26 Relación Volquetas .xlsx" \
+    --flujo "FLUJO DE CAJA BIOSFERA 2026.xlsx"            # datos reales (Drive administrativo)
 python ejecutar.py --ejemplo                             # datos simulados
 ```
 

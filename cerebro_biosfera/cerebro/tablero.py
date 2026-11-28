@@ -121,99 +121,189 @@ th,td{padding:6px 10px;border-bottom:1px solid var(--borde);text-align:right;whi
 .alerta{border-left:4px solid var(--alerta);background:var(--tarjeta);padding:10px 14px;margin:10px 0;border-radius:4px}
 .nota{border-left:4px solid var(--acento);background:var(--tarjeta);padding:10px 14px;margin:10px 0;border-radius:4px}
 li{margin:.3em 0}
+.alertas{display:grid;gap:10px;margin-top:14px}
+.al{background:var(--tarjeta);border:1px solid var(--borde);border-left:5px solid var(--alerta);border-radius:8px;padding:12px 14px}
+.al.info{border-left-color:var(--acento)}.al h3{margin:0 0 4px;font-size:1rem}.al p{margin:4px 0}.al .q{color:var(--suave);font-style:italic}
+details summary{cursor:pointer;color:var(--suave)}
 """
 
 
-def generar(lectura, men, cartas, precio_carta, wip, pred, rend, totales, ruta_salida):
+
+
+def grafica_finanzas(fin: pd.DataFrame) -> str:
+    fig, ax = plt.subplots(figsize=(10, 3.2))
+    x = range(len(fin))
+    ax.bar([i - 0.2 for i in x], fin["ventas"] / 1e6, 0.4, color=VERDE, label="ventas que entraron al banco")
+    ax.bar([i - 0.2 for i in x], fin["otros_ingresos"] / 1e6, 0.4, bottom=fin["ventas"] / 1e6,
+           color="#95d5b2", label="otros ingresos")
+    ax.bar([i + 0.2 for i in x], fin["egresos"] / 1e6, 0.4, color=ROJO, alpha=0.8, label="egresos")
+    ax.set_xticks(list(x), fin.index)
+    ax.set_ylabel("millones $")
+    ax.legend(frameon=False, fontsize=8, ncol=3)
+    ax.spines[["top", "right"]].set_visible(False)
+    return _png(fig)
+
+
+def grafica_productividad(men: pd.DataFrame) -> str:
+    m = men.dropna(subset=["kg_por_persona_dia"])
+    fig, ax = plt.subplots(figsize=(10, 3))
+    ax.plot(m.index, m["kg_por_persona_dia"], "-o", color=AZUL, label="kg recuperados por persona-día")
+    ax.set_ylabel("kg por persona-día", color=AZUL)
+    ax2 = ax.twinx()
+    ax2.bar(m.index, m["personas_prom"], color=GRIS, alpha=0.35, label="personas promedio")
+    ax2.set_ylabel("personas", color="#495057")
+    ax.set_zorder(ax2.get_zorder() + 1); ax.patch.set_visible(False)
+    ax.spines[["top"]].set_visible(False); ax2.spines[["top"]].set_visible(False)
+    return _png(fig)
+
+
+def generar(lectura, men, cartas, precio_carta, wip, pred, rend, totales, ruta_salida,
+            alertas=None, fin=None, cat=None):
+    alertas = alertas or []
     hallazgos = Counter(h.tipo for h in lectura.hallazgos)
     meses_llenos = men[men["dias_operativos"] >= 15]
     primero, ultimo = meses_llenos.iloc[0], meses_llenos.iloc[-1]
-    valor_total = men["valor_despacho"].sum()
-    kg_valorados = lectura.diario.loc[lectura.diario["valor_despacho"] > 0, "despacho_kg"].sum()
-    precio_prom = valor_total / kg_valorados if kg_valorados else None
+    pico = meses_llenos["kg_recuperado_por_dia"].idxmax()
 
     kpis = [
-        (_fmt(ultimo["kg_recuperado_por_dia"]), f"kg recuperados por día operativo ({ultimo.name})",),
-        (_fmt(primero["kg_recuperado_por_dia"]), f"kg recuperados por día operativo ({primero.name})"),
-        ("$" + _fmt(precio_prom), "precio promedio por kg despachado (meses con valor)"),
-        ("$" + _fmt(valor_total / 1e6, 1) + " M", "valor despachado registrado en el periodo"),
+        (_fmt(ultimo["kg_recuperado_por_dia"]), f"kg recuperados por día operativo en {ultimo.name} (pico: {_fmt(meses_llenos.loc[pico, 'kg_recuperado_por_dia'])} en {pico})"),
     ]
+    p = men["precio_promedio_kg"].dropna()
+    if len(p):
+        kpis.append(("$" + _fmt(p.iloc[-1]), f"precio por kg despachado en {p.index[-1]} (máximo ${_fmt(p.max())})"))
     if rend:
         kpis.append((_fmt(rend["kg_recuperado_por_tonelada"], 1),
-                     f"kg recuperados por tonelada de tierra ({rend['desde']} a {rend['hasta']})"))
+                     f"kg recuperados por tonelada de tierra ({rend['desde']} a {rend['hasta']}, {_fmt(rend['toneladas_tierra'])} t)"))
+    if "kg_por_persona_dia" in men and men["kg_por_persona_dia"].notna().any():
+        k = men["kg_por_persona_dia"].dropna()
+        kpis.append((_fmt(k.iloc[-1]), f"kg recuperados por persona-día en {k.index[-1]} (máximo {_fmt(k.max())})"))
+    if fin is not None and len(fin):
+        neto = fin["neto"].sum()
+        kpis.append((("−" if neto < 0 else "") + "$" + _fmt(abs(neto) / 1e6, 1) + " M",
+                     f"resultado de caja bancaria {fin.index[0]} a {fin.index[-1]}"))
     kpis.append((str(sum(hallazgos.values())), "problemas de captura de datos detectados"))
     kpi_html = "".join(f'<div class="kpi"><b>{v}</b><span>{html.escape(t)}</span></div>' for v, t in kpis)
 
-    etapas = {h.tipo: h.detalle for h in lectura.hallazgos if h.tipo.startswith("etapa")}
+    alertas_html = "".join(
+        f'<div class="al {"info" if a["nivel"] == "info" else ""}"><h3>{html.escape(a["titulo"])}</h3>'
+        f'<p>{html.escape(a["dato"])}</p><p class="q">{html.escape(a["pregunta"])}</p></div>' for a in alertas)
+
+    etapas = {h.tipo: h.detalle for h in lectura.hallazgos if h.tipo.startswith(("etapa", "valor de despacho sin"))}
     lista_hallazgos = "".join(
         f"<li><b>{html.escape(t)}</b>: {html.escape(etapas[t]) if t in etapas else n}</li>"
         for t, n in hallazgos.most_common())
     detalle = "".join(
         f"<li>{html.escape(h.hoja.strip())}{' fila ' + str(h.fila) if h.fila else ''}: "
-        f"{html.escape(h.tipo)} — {html.escape(h.detalle)}</li>" for h in lectura.hallazgos[:40])
-
+        f"{html.escape(h.tipo)} — {html.escape(h.detalle)}</li>" for h in lectura.hallazgos[:60])
     tot_html = _tabla(totales.set_index("mes"), {c: _fmt for c in totales.columns if c != "mes"}) \
         if len(totales) else "<p>Sin totales en la hoja.</p>"
 
-    men_vista = men[["dias_operativos", "recuperado_kg", "clasificado_kg", "despacho_kg",
-                     "kg_recuperado_por_dia", "precio_promedio_kg", "valor_despacho"]].copy()
-    men_vista.columns = ["días op.", "recuperado kg", "clasificado kg", "despachado kg",
-                         "kg rec./día", "$ por kg", "valor despachado $"]
-    men_html = _tabla(men_vista, {c: _fmt for c in men_vista.columns})
+    cols = {"dias_operativos": "días op.", "recuperado_kg": "recuperado kg", "clasificado_kg": "clasificado kg",
+            "despacho_kg": "despachado kg", "kg_recuperado_por_dia": "kg rec./día",
+            "precio_promedio_kg": "$ por kg", "tierra_t": "tierra t", "kg_recuperado_por_t": "kg rec./t tierra",
+            "personas_prom": "personas", "kg_por_persona_dia": "kg/persona-día"}
+    men_vista = men[[c for c in cols if c in men]].rename(columns=cols)
+    fmts = {c: _fmt for c in men_vista.columns}
+    fmts["personas"] = lambda v: _fmt(v, 1)
+    men_html = _tabla(men_vista, fmts)
 
-    errores = pred["error_medio_kg"]
-    mejor = min(errores, key=errores.get)
-    err_html = "".join(f"<tr><td>{html.escape(k)}</td><td>{_fmt(v)} kg</td>"
-                       f"<td>{_fmt(100 * v / pred['promedio_real_prueba'])} %</td></tr>"
-                       for k, v in errores.items())
-    if mejor.startswith("Ingenuo"):
-        conclusion_pred = (f"Con {pred['dias_entrenamiento']} días de historia, la producción diaria depende de cosas que la "
-                           "base no registra (personas que asistieron, máquina parada, calidad del material), así que ningún "
-                           "modelo más complejo supera a la regla simple. La red neuronal no se pone en uso hasta que lo haga: "
-                           "el paso para mejorarla es capturar esas variables, no un algoritmo más sofisticado.")
-    else:
-        ahorro = 100 * (1 - errores[mejor] / errores["Ingenuo (promedio 5 días)"])
-        conclusion_pred = (f"Reduce el error {_fmt(ahorro)} % frente a la regla simple. Úselo para planear turnos y despachos, "
-                           "y vuelva a evaluarlo cada mes con los datos nuevos.")
-    dias_html = ", ".join(f"{d}: {'+' if v >= 0 else ''}{_fmt(v)} kg" for d, v in pred["efecto_dia_semana_kg"].items())
+    nov = lectura.diario.dropna(subset=["novedad"])
+    nov = nov[~nov["novedad"].str.strip().str.upper().str.match(r"^(DOMING|FESTIV|SABADO|SÁBADO)")]
+    nov_html = ""
+    if len(nov):
+        filas = "".join(f"<tr><td>{f:%d/%m/%Y}</td><td>{html.escape(n)}</td><td>{_fmt(r) if pd.notna(r) else '—'}</td></tr>"
+                        for f, n, r in zip(nov["fecha"], nov["novedad"], nov["recuperado_kg"]))
+        nov_html = ("<p>El equipo ya anota novedades en la columna A de DATOS DIARIOS. Son oro: explican las señales "
+                    "de las cartas de control. Hoy se anotan pocas; la meta es anotar una cada día que algo salga distinto.</p>"
+                    f"<table><thead><tr><th>Fecha</th><th>Novedad</th><th>Recuperado kg</th></tr></thead><tbody>{filas}</tbody></table>")
 
     cartas_html = ""
     for carta, titulo in cartas:
         sen = carta.senales
         r2 = sen["regla"].str.contains("R2").sum() if len(sen) else 0
         r1 = sen["regla"].str.contains("R1").sum() if len(sen) else 0
-        lectura_txt = []
+        txt = []
         if r1:
-            lectura_txt.append(f"{r1} día(s) fuera de límites: pregunte qué pasó esos días.")
+            txt.append(f"{r1} día(s) fuera de límites: pregunte qué pasó esos días.")
         if r2:
-            lectura_txt.append(f"{r2} puntos en racha de un mismo lado: el proceso cambió de nivel "
-                               "(para bien o para mal); los límites deben recalcularse desde el cambio.")
-        if not lectura_txt:
-            lectura_txt.append("Sin señales: la variación es la normal del proceso. No reaccione a días sueltos.")
-        cartas_html += f'<img alt="{html.escape(titulo)}" src="{grafica_carta(carta, titulo)}">' \
-                       f'<p class="nota">{" ".join(lectura_txt)}</p>'
+            txt.append(f"{r2} puntos en racha de un mismo lado: el proceso cambió de nivel; "
+                       "los límites deben recalcularse desde el cambio.")
+        if not txt:
+            txt.append("Sin señales: la variación es la normal del proceso. No reaccione a días sueltos.")
+        cartas_html += f'<img alt="{html.escape(titulo)}" src="{grafica_carta(carta, titulo)}"><p class="nota">{" ".join(txt)}</p>'
     if precio_carta is not None:
-        cartas_html += f'<img alt="precio" src="{grafica_carta(precio_carta, "Precio promedio por kg en cada despacho", "$/kg")}">'
+        cartas_html += f'<img alt="precio" src="{grafica_carta(precio_carta, "Precio por kg en cada despacho", "$/kg")}">'
+        if len(precio_carta.senales):
+            cartas_html += '<p class="nota">El precio por kg salió de su comportamiento normal. Ver alertas arriba.</p>'
+
+    prod_html = ""
+    if "kg_por_persona_dia" in men and men["kg_por_persona_dia"].notna().sum() >= 3:
+        prod_html = (f'<h2>3. Talento humano: productividad por persona</h2>'
+                     f'<p>Personas presentes por día (hoja ASISTENCIA PERSONAL) frente a kg recuperados. '
+                     f'Solo se cuenta cuántas personas vinieron; el tablero no muestra nombres.</p>'
+                     f'<img alt="Productividad" src="{grafica_productividad(men)}">')
+
+    fin_html = ""
+    if fin is not None and len(fin):
+        fv = fin.copy()
+        rec = men["recuperado_kg"].reindex(fv.index)
+        fv["egreso por kg recuperado"] = fv["egresos"] / rec
+        fv["venta por kg recuperado"] = fv["ventas"] / rec
+        fv = fv[["ventas", "otros_ingresos", "egresos", "neto", "egreso por kg recuperado", "venta por kg recuperado"]]
+        fv.columns = ["ventas $", "otros ingresos $", "egresos $", "neto $", "egreso/kg rec. $", "venta/kg rec. $"]
+        cat_html = ""
+        if cat is not None and len(cat):
+            c = cat.copy()
+            c = c[c.sum().sort_values(ascending=False).index]
+            otros = c.get("Otros (sin clasificar)", pd.Series(0, index=c.index)).sum() / c.values.sum()
+            cat_html = (f"<p><b>Egresos por categoría</b> (clasificados por palabras clave; "
+                        f"{_fmt(100 * otros)} % quedó sin clasificar):</p>"
+                        + _tabla((c / 1e6).round(1), {k: lambda v: _fmt(v, 1) for k in c.columns}))
+        fin_html = (f'<h2>5. Finanzas: caja bancaria</h2>'
+                    f'<p>Fuente: flujo de caja de la cuenta corriente. No incluye movimientos en efectivo.</p>'
+                    f'<img alt="Finanzas" src="{grafica_finanzas(fin)}">'
+                    + _tabla(fv, {k: _fmt for k in fv.columns}) + cat_html)
+
+    errores = pred["error_medio_kg"]
+    mejor = min(errores, key=errores.get)
+    err_html = "".join(f"<tr><td>{html.escape(k)}</td><td>{_fmt(v)} kg</td>"
+                       f"<td>{_fmt(100 * v / pred['promedio_real_prueba'])} %</td></tr>" for k, v in errores.items())
+    if mejor.startswith("Ingenuo"):
+        concl = ("Ningún modelo más complejo supera a la regla simple: la producción depende de cosas que la base "
+                 "aún no registra bien. La red neuronal no se usa hasta que gane.")
+    else:
+        ahorro = 100 * (1 - errores[mejor] / errores["Ingenuo (promedio 5 días)"])
+        concl = (f"Reduce el error {_fmt(ahorro)} % frente a la regla simple. Sirve para planear turnos y despachos; "
+                 "se reevalúa cada mes.")
+    var = pred.get("variables") or []
+    var_txt = (" Usa además: " + ", ".join({"personas": "personas presentes", "tierra_t_3d": "toneladas de tierra de los 3 días previos"}.get(v, v) for v in var) + ".") if var else ""
+    coef = pred.get("coeficientes", {})
+    coef_txt = ""
+    if "personas" in coef:
+        coef_txt += f" Cada persona adicional se asocia con {_fmt(coef['personas'])} kg más al día."
+    if "tierra_t_3d" in coef:
+        coef_txt += f" Cada tonelada de tierra recibida en los 3 días previos se asocia con {_fmt(coef['tierra_t_3d'], 1)} kg más."
+    dias_html = ", ".join(f"{d}: {'+' if v >= 0 else ''}{_fmt(v)} kg" for d, v in pred["efecto_dia_semana_kg"].items())
 
     rend_html = ""
     if rend:
         rend_html = (f"<p>Entre {rend['desde']} y {rend['hasta']} entraron <b>{_fmt(rend['viajes'])} viajes</b> "
-                     f"({_fmt(rend['toneladas_tierra'], 1)} t de tierra, densidad media {_fmt(rend['densidad_media'])} kg/m³) "
-                     f"y se recuperaron {_fmt(rend['kg_recuperado'])} kg: <b>{_fmt(rend['kg_recuperado_por_tonelada'], 1)} kg "
-                     f"por tonelada</b>. Es el indicador más importante del negocio y hoy solo se puede calcular para "
-                     f"esas fechas, porque la hoja MATERIA PRIMA no se llenó el resto del periodo.</p>")
+                     f"({_fmt(rend['toneladas_tierra'])} t, densidad media {_fmt(rend['densidad_media'])} kg/m³) y se recuperaron "
+                     f"{_fmt(rend['kg_recuperado'])} kg: <b>{_fmt(rend['kg_recuperado_por_tonelada'], 1)} kg por tonelada</b>. "
+                     f"Solo se calcula en meses con registro completo de viajes.</p>")
 
     desde = lectura.diario["fecha"].min().date().isoformat()
-    hasta = lectura.diario["fecha"].max().date().isoformat()
+    hasta = lectura.diario.loc[lectura.diario["opera"], "fecha"].max().date().isoformat()
+    n = 6 if fin_html else 5
     doc = f"""<!doctype html><html lang="es"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>Cerebro Biosfera</title>
 <style>{CSS}</style></head><body><main>
 <h1>Cerebro de Biosfera — planta Acopi</h1>
-<p class="sub">Generado con la base de datos de planta, registros del {desde} al {hasta}. Uso interno.</p>
+<p class="sub">Registros de planta del {desde} al {hasta}. Uso interno.</p>
 <div class="kpis">{kpi_html}</div>
+<div class="alertas">{alertas_html}</div>
 
 <h2>1. Sentidos: ¿podemos confiar en los datos?</h2>
-<p>Antes de mirar resultados, el cerebro revisa cómo se capturaron los datos.</p>
 <ul>{lista_hallazgos}</ul>
 <p><b>Totales escritos en la hoja vs. suma real de los días</b> (kg recuperados):</p>
 {tot_html}
@@ -225,35 +315,34 @@ def generar(lectura, men, cartas, precio_carta, wip, pred, rend, totales, ruta_s
 <img alt="Producción mensual" src="{grafica_mensual(men)}">
 {men_html}
 {rend_html}
+{prod_html}
 
-<h2>3. Corteza: cartas de control (Shewhart, I-MR)</h2>
-<p>Cada punto es un día operativo. Las líneas rojas marcan hasta dónde llega la variación normal del proceso.
-Un punto por fuera, o una racha larga a un solo lado, es una <b>señal</b> que merece una pregunta.
-Todo lo demás es ruido: reaccionar a él empeora el proceso.</p>
+<h2>4. Corteza: cartas de control (Shewhart, I-MR)</h2>
+<p>Cada punto es un día operativo. Las líneas rojas marcan hasta dónde llega la variación normal.
+Un punto por fuera, o una racha larga a un solo lado, es una <b>señal</b> que merece una pregunta. Lo demás es ruido.</p>
 {cartas_html}
-
-<h2>4. Material en proceso</h2>
-<p>Si esta curva sube, la planta recupera más rápido de lo que clasifica: se acumula material en el medio
-(capital quieto y riesgo de pérdida). Si baja, la mesa está alcanzando lo recuperado.
-Ojo: parte de la subida puede ser material clasificado que no se anotó (ver días sin registrar arriba).
-Contraste esta curva con un conteo físico del material en bodega.</p>
+{nov_html}
+<p><b>Material en proceso</b> (recuperado acumulado menos clasificado acumulado). Los días en que no se anotó
+el clasificado inflan esta curva: contrástela con un conteo físico de bodega antes de sacar conclusiones.</p>
 <img alt="Material en proceso" src="{grafica_wip(wip)}">
+{fin_html}
 
-<h2>5. Predicción: ¿cuánto recuperamos mañana?</h2>
-<p>Se probaron tres modelos en los últimos {pred['dias_prueba']} días operativos, que ninguno vio al aprender
-(aprendieron con {pred['dias_entrenamiento']} días).</p>
+<h2>{n}. Predicción: ¿cuánto recuperamos mañana?</h2>
+<p>Tres modelos evaluados en los últimos {pred['dias_prueba']} días operativos, que ninguno vio al aprender
+({pred['dias_entrenamiento']} días de entrenamiento).{var_txt}</p>
 <table><thead><tr><th>Modelo</th><th>Error medio</th><th>% del promedio</th></tr></thead><tbody>{err_html}</tbody></table>
 <img alt="Predicción" src="{grafica_prediccion(pred)}">
-<div class="nota">Ganó: <b>{html.escape(mejor)}</b>. {conclusion_pred}</div>
-<p>Efecto del día de la semana frente al lunes (modelo lineal): {dias_html}.</p>
+<div class="nota">Ganó: <b>{html.escape(mejor)}</b>. {concl}{coef_txt}</div>
+<p>Efecto del día de la semana frente al lunes: {dias_html}.</p>
 
-<h2>6. Qué hacer esta semana</h2>
+<h2>{n + 1}. Qué hacer esta semana</h2>
 <ol>
-<li>Corregir en la base los números y fechas guardados como texto, y los años mal digitados.</li>
-<li>Llenar todos los días las tres etapas (recuperado, limpio, clasificado), aunque sea cero.</li>
-<li>Registrar cada viaje de tierra en MATERIA PRIMA con su peso: sin eso no se puede medir el rendimiento por tonelada.</li>
-<li>Agregar a la hoja diaria: personas en mesa, horas de Eddy y trommel funcionando y un campo de novedades.</li>
-<li>Revisar las fechas que marcan las cartas de control y anotar la causa de cada señal.</li>
+<li>Reunión con el comprador y revisión de los últimos despachos: explicar la caída del precio por kg.</li>
+<li>Revisar la organización de la mesa: con más personas se recupera menos por persona.</li>
+<li>Corregir en la base números y fechas guardados como texto, años mal digitados y la asistencia fechada en 2025.</li>
+<li>Volver a registrar clasificado y limpio todos los días, y separar en otra columna los abonos o pagos sin kilos.</li>
+<li>Anotar en la columna A la novedad de cada día anormal (sin tierra, daño, lluvia, faltó personal).</li>
+<li>Agregar una columna de categoría al flujo de caja y registrar también el efectivo.</li>
 </ol>
 </main></body></html>"""
     with open(ruta_salida, "w", encoding="utf-8") as f:

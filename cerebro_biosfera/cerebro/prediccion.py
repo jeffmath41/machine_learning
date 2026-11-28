@@ -24,6 +24,10 @@ def _sigmoide(z):
 def _matriz(ops: pd.DataFrame, objetivo: str, rezagos: int = 3):
     s = ops[objetivo].astype(float)
     X = pd.DataFrame(index=ops.index)
+    # Variables que se conocen en la mañana: quién llegó y cuánta tierra entró los días previos.
+    for extra in ("personas", "tierra_t_3d"):
+        if extra in ops and ops[extra].notna().mean() > 0.6:
+            X[extra] = ops[extra]
     for k in range(1, rezagos + 1):
         X[f"lag{k}"] = s.shift(k)
     X["media5"] = s.shift(1).rolling(5).mean()
@@ -31,6 +35,21 @@ def _matriz(ops: pd.DataFrame, objetivo: str, rezagos: int = 3):
         X[f"dow{dia}"] = (ops.index.dayofweek == dia).astype(float)
     df = pd.concat([X, s.rename("y")], axis=1).dropna()
     return df.drop(columns="y"), df["y"]
+
+
+def agregar_contexto(ops: pd.DataFrame, asistencia: pd.DataFrame | None, mp: pd.DataFrame | None,
+                     desde=None) -> pd.DataFrame:
+    """Une al día operativo las personas presentes y la tierra ingresada en los 3 días anteriores."""
+    ops = ops.copy()
+    if asistencia is not None and len(asistencia):
+        ops["personas"] = asistencia.set_index("fecha")["personas"].reindex(ops.index)
+    if mp is not None and len(mp):
+        t = mp.groupby("fecha")["kg"].sum() / 1000
+        t = t.reindex(pd.date_range(t.index.min(), ops.index.max()), fill_value=0)
+        ops["tierra_t_3d"] = t.shift(1).rolling(3, min_periods=1).sum().reindex(ops.index)
+    if desde is not None:
+        ops = ops[ops.index >= desde]
+    return ops
 
 
 def _mae(a, b):
@@ -74,6 +93,7 @@ def evaluar(ops: pd.DataFrame, objetivo: str = "recuperado_kg", dias_prueba: int
 
     res = {
         "objetivo": objetivo,
+        "variables": [c for c in X.columns if not c.startswith(("lag", "dow", "media"))],
         "dias_entrenamiento": int(len(ytr)),
         "dias_prueba": int(len(yte)),
         "error_medio_kg": {
@@ -87,6 +107,9 @@ def evaluar(ops: pd.DataFrame, objetivo: str = "recuperado_kg", dias_prueba: int
             index=y.index[-dias_prueba:]),
     }
     # kg de más (o de menos) frente a un lunes, con lo demás igual.
-    efecto_dia = dict(zip(["mar", "mié", "jue", "vie", "sáb"], np.round(coef[-5:], 0)))
-    res["efecto_dia_semana_kg"] = efecto_dia
+    nombres = ["intercepto"] + list(X.columns)
+    c = dict(zip(nombres, coef))
+    res["efecto_dia_semana_kg"] = {d: round(c.get(f"dow{i}", 0)) for i, d in
+                                   zip(range(1, 6), ["mar", "mié", "jue", "vie", "sáb"])}
+    res["coeficientes"] = {k: float(v) for k, v in c.items() if k in ("personas", "tierra_t_3d")}
     return res

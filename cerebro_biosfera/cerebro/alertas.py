@@ -1,0 +1,77 @@
+"""
+ALERTAS — lo que el cerebro le diría al gerente si pudiera hablar.
+
+Reglas simples y explicables sobre los indicadores mensuales. Cada alerta
+trae el dato que la dispara y una pregunta para investigar; nunca una
+conclusión que los datos no sostienen.
+"""
+from __future__ import annotations
+
+import pandas as pd
+
+
+def _fmt(x, dec=0):
+    return f"{x:,.{dec}f}".replace(",", "X").replace(".", ",").replace("X", ".")
+
+
+def generar(men: pd.DataFrame, fin: pd.DataFrame | None = None) -> list[dict]:
+    alertas = []
+    m = men[men["dias_operativos"] >= 10]
+
+    # 1. Precio por kg: últimos 2 meses vs. los 6 anteriores.
+    p = m["precio_promedio_kg"].dropna()
+    if len(p) >= 5:
+        reciente, base = p.iloc[-2:].mean(), p.iloc[-8:-2].mean()
+        cambio = reciente / base - 1
+        if cambio < -0.15:
+            alertas.append({
+                "nivel": "alta", "titulo": f"El precio por kg despachado cayó {_fmt(-100 * cambio)} %",
+                "dato": f"Promedio de {', '.join(p.index[-2:])}: ${_fmt(reciente)}/kg frente a ${_fmt(base)}/kg en los seis meses anteriores.",
+                "pregunta": "¿Bajó el precio del comprador, cambió la mezcla (más acero y chatarra, menos cobre y aluminio) "
+                            "o los despachos se están registrando con otro valor (neto de descuentos o abonos)?"})
+
+    # 2. Productividad por persona.
+    if "kg_por_persona_dia" in m:
+        k = m["kg_por_persona_dia"].dropna()
+        if len(k) >= 4:
+            pico_mes = k.idxmax()
+            if k.iloc[-1] < 0.75 * k.max():
+                per = m.loc[[pico_mes, k.index[-1]], "personas_prom"]
+                alertas.append({
+                    "nivel": "alta",
+                    "titulo": f"Cada persona recupera {_fmt(100 * (1 - k.iloc[-1] / k.max()))} % menos que en {pico_mes}",
+                    "dato": f"{_fmt(k.max())} kg por persona-día en {pico_mes} ({_fmt(per.iloc[0], 1)} personas en promedio) "
+                            f"frente a {_fmt(k.iloc[-1])} en {k.index[-1]} ({_fmt(per.iloc[-1], 1)} personas).",
+                    "pregunta": "Más gente no produjo más material. ¿El cuello de botella es la tierra que entra, "
+                                "la máquina (trommel, Eddy) o la organización de la mesa?"})
+
+    # 3. Rendimiento de la tierra.
+    if "kg_recuperado_por_t" in m:
+        r = m["kg_recuperado_por_t"].dropna()
+        if len(r) >= 3:
+            alertas.append({
+                "nivel": "info",
+                "titulo": f"Rendimiento de la tierra: entre {_fmt(r.min())} y {_fmt(r.max())} kg recuperados por tonelada",
+                "dato": ", ".join(f"{i}: {_fmt(v)}" for i, v in r.items()) + " kg/t.",
+                "pregunta": "Es el indicador que define si comprar tierra es negocio. ¿Qué tuvo distinto la tierra de los "
+                            "meses buenos (proveedor, humedad, origen)? Pesar y anotar el origen de cada viaje."})
+
+    # 4. Caja.
+    if fin is not None and len(fin):
+        neg = fin[fin["neto"] < 0]
+        if len(neg) >= 2:
+            alertas.append({
+                "nivel": "alta",
+                "titulo": f"La cuenta bancaria cerró en negativo {len(neg)} de {len(fin)} meses",
+                "dato": "; ".join(f"{i}: {'+' if v >= 0 else '−'}${_fmt(abs(v) / 1e6, 1)} M" for i, v in fin["neto"].items()) + ".",
+                "pregunta": "¿Con qué se cubrió la diferencia (efectivo, préstamos, aportes de socios)? "
+                            "El cerebro solo ve la cuenta bancaria; falta la caja en efectivo."})
+        v = fin["ventas"]
+        if len(v) >= 4 and v.iloc[-2] < 0.6 * v.iloc[:-2].max():
+            alertas.append({
+                "nivel": "alta",
+                "titulo": "Las ventas que entran al banco vienen bajando",
+                "dato": ", ".join(f"{i}: ${_fmt(x / 1e6, 1)} M" for i, x in v.items())
+                        + " (el último mes puede estar incompleto).",
+                "pregunta": "¿Bajaron los kilos despachados, el precio, o los compradores están pagando por otro medio?"})
+    return alertas
