@@ -8,3 +8,8 @@ cerebro_biosfera/salidas/
 cerebro_biosfera/datos/privado/
 *.xlsx
 *.xls
+
+# Síntesis con cifras financieras reales: fuera de git (respaldo en Drive)
+cerebro_biosfera/sintesis/grafo.json
+cerebro_biosfera/sintesis/SINTESIS.md
+cerebro_biosfera/sintesis/grafo_biosfera.*
