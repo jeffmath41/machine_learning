@@ -158,7 +158,7 @@ def grafica_productividad(men: pd.DataFrame) -> str:
 
 
 def generar(lectura, men, cartas, precio_carta, wip, pred, rend, totales, ruta_salida,
-            alertas=None, fin=None, cat=None):
+            alertas=None, fin=None, cat=None, ventas_html=""):
     alertas = alertas or []
     hallazgos = Counter(h.tipo for h in lectura.hallazgos)
     meses_llenos = men[men["dias_operativos"] >= 15]
@@ -208,7 +208,7 @@ def generar(lectura, men, cartas, precio_carta, wip, pred, rend, totales, ruta_s
     men_html = _tabla(men_vista, fmts)
 
     nov = lectura.diario.dropna(subset=["novedad"])
-    nov = nov[~nov["novedad"].str.strip().str.upper().str.match(r"^(DOMING|FESTIV|SABADO|SÁBADO)")]
+    nov = nov[~nov["novedad"].astype(str).str.strip().str.upper().str.match(r"^(DOMING|FESTIV|SABADO|SÁBADO)")]
     nov_html = ""
     if len(nov):
         filas = "".join(f"<tr><td>{f:%d/%m/%Y}</td><td>{html.escape(n)}</td><td>{_fmt(r) if pd.notna(r) else '—'}</td></tr>"
@@ -325,6 +325,7 @@ Un punto por fuera, o una racha larga a un solo lado, es una <b>señal</b> que m
 <p><b>Material en proceso</b> (recuperado acumulado menos clasificado acumulado). Los días en que no se anotó
 el clasificado inflan esta curva: contrástela con un conteo físico de bodega antes de sacar conclusiones.</p>
 <img alt="Material en proceso" src="{grafica_wip(wip)}">
+{ventas_html}
 {fin_html}
 
 <h2>{n}. Predicción: ¿cuánto recuperamos mañana?</h2>
@@ -337,7 +338,8 @@ el clasificado inflan esta curva: contrástela con un conteo físico de bodega a
 
 <h2>{n + 1}. Qué hacer esta semana</h2>
 <ol>
-<li>Reunión con el comprador y revisión de los últimos despachos: explicar la caída del precio por kg.</li>
+<li>Pedir a C.I. Metales La Unión el estado de todo el aluminio entregado desde el 28 de septiembre (kg recibidos, liquidados y pendientes).</li>
+<li>Reunión con el comprador sobre precios: revisar la caída por material y comparar con otro comprador.</li>
 <li>Revisar la organización de la mesa: con más personas se recupera menos por persona.</li>
 <li>Corregir en la base números y fechas guardados como texto, años mal digitados y la asistencia fechada en 2025.</li>
 <li>Volver a registrar clasificado y limpio todos los días, y separar en otra columna los abonos o pagos sin kilos.</li>
@@ -348,3 +350,71 @@ el clasificado inflan esta curva: contrástela con un conteo físico de bodega a
     with open(ruta_salida, "w", encoding="utf-8") as f:
         f.write(doc)
     return ruta_salida
+
+
+FAM_COLORES = {"Aluminio": "#1d4e89", "Acero inox": "#8d99ae", "Acero cocina": "#c9ced6", "Zinc": "#6a994e",
+               "Bronce": "#bc6c25", "Cobre": "#9c2f2f", "Radiador": "#7b2cbf", "Plomo": "#495057", "Hierro": "#adb5bd"}
+
+
+def grafica_ventas_familia(valor: pd.DataFrame) -> str:
+    fig, ax = plt.subplots(figsize=(10, 3.4))
+    bottom = None
+    orden = valor.sum().sort_values(ascending=False).index
+    for f in orden:
+        v = valor[f] / 1e6
+        ax.bar(valor.index, v, bottom=bottom, color=FAM_COLORES.get(f, "#999"), label=f)
+        bottom = v if bottom is None else bottom + v
+    ax.set_ylabel("millones $ facturados")
+    ax.legend(frameon=False, fontsize=7, ncol=5)
+    ax.spines[["top", "right"]].set_visible(False)
+    return _png(fig)
+
+
+def grafica_conciliacion(c: pd.DataFrame) -> str:
+    fig, ax = plt.subplots(figsize=(10, 3))
+    ax.bar(c["fecha_entrada"], c["kg_despachados_planta"], width=2.5, color=GRIS, label="kg despachados (base de planta)")
+    ax.bar(c["fecha_entrada"], c["kg_facturados_comprador"], width=1.4, color=VERDE, label="kg facturados por el comprador")
+    ax.bar(c["fecha_entrada"], c["kg_aluminio_facturado"], width=1.4, color=AZUL, label="de ellos, aluminio")
+    ax.xaxis.set_major_formatter(mdates.DateFormatter("%d/%m"))
+    ax.legend(frameon=False, fontsize=8, ncol=3)
+    ax.spines[["top", "right"]].set_visible(False)
+    return _png(fig)
+
+
+def seccion_ventas(val, precio, kg, dec, conc, alu, validacion) -> str:
+    pv = precio.copy()
+    cols = [c for c in ["Aluminio", "Cobre", "Bronce", "Zinc", "Acero inox", "Acero cocina"] if c in pv]
+    pv = pv[cols]
+    tabla_precios = _tabla(pv, {c: _fmt for c in cols})
+    prom = (val.sum(axis=1) / kg.sum(axis=1)).rename("$/kg promedio")
+    tot = pd.DataFrame({"kg facturados": kg.sum(axis=1), "valor facturado $": val.sum(axis=1), "$/kg promedio": prom})
+    tabla_tot = _tabla(tot, {c: _fmt for c in tot.columns})
+    cambios = ", ".join(f"{f} {'+' if v >= 0 else ''}{_fmt(100 * v)} %" for f, v in dec["cambio_precio_por_familia"].items())
+    alu_html = ""
+    if alu:
+        alu_html = (f'<div class="alerta"><b>Después del {alu["ultima_entrada_con_aluminio"]} el comprador no ha facturado aluminio '
+                    f'grueso ni lámina</b> ({alu["entradas_sin_aluminio"]} entradas seguidas), aunque las observaciones de esas mismas '
+                    f'entradas siguen registrando tulas de "GRUESO FRAG" y "LAMINA FRAG". Hasta septiembre, los kg que despacha la planta y '
+                    f'los que factura el comprador coincidían (diferencia mediana {_fmt(100 * alu["dif_pct_antes"], 1)} %); desde entonces '
+                    f'la diferencia mediana es {_fmt(100 * alu["dif_pct_despues"])} %: unos <b>{_fmt(alu["kg_no_facturados_despues"])} kg</b> '
+                    f'despachados que no aparecen en las entradas recibidas. Si fueran aluminio al precio reciente '
+                    f'(${_fmt(alu["precio_aluminio_reciente"])}/kg), equivaldrían a cerca de <b>${_fmt(alu["valor_estimado"] / 1e6)} M</b>. '
+                    f'<br><i>Es una estimación: puede haber una liquidación aparte que no llegó a este correo. Pedir al comprador el '
+                    f'estado del aluminio entregado desde el 28 de septiembre.</i></div>')
+    return f"""
+<h2>Ventas por material (entradas del comprador, desde el correo)</h2>
+<p>{validacion['entradas']} entradas de almacén de C.I. Metales La Unión ({validacion['lineas']} líneas), transcritas de los PDF que
+llegan con cada "Solicitud de facturación". Todas cuadran: neto × precio = subtotal y la suma = valor total.
+De septiembre a noviembre están todas las entradas recibidas; de abril a agosto es una muestra de cerca de la mitad,
+así que los totales de esos meses son parciales (los precios por kg sí son representativos).</p>
+{alu_html}
+<img alt="Ventas por familia" src="{grafica_ventas_familia(val)}">
+<img alt="Conciliación de kilos" src="{grafica_conciliacion(conc)}">
+<p><b>¿Por qué cayó el precio promedio por kg?</b> Entre {', '.join(dec['meses_base'])} y {', '.join(dec['meses_actual'])} bajó de
+${_fmt(dec['precio_base'])} a ${_fmt(dec['precio_actual'])} por kg (−${_fmt(-dec['cambio_total'])}). De eso,
+<b>${_fmt(-dec['efecto_precio'])}</b> se explica porque el comprador paga menos por cada material ({cambios}) y
+<b>${_fmt(-dec['efecto_mezcla'])}</b> porque cambió la mezcla: el aluminio pasó de ser {_fmt(100 * dec['peso_aluminio_base'])} % de los kilos
+a {_fmt(100 * dec['peso_aluminio_actual'], 1)} %.</p>
+<p><b>Precio pagado por kg, por material y mes:</b></p>{tabla_precios}
+<p><b>Totales facturados por el comprador:</b></p>{tabla_tot}
+"""

@@ -50,3 +50,18 @@ Salidas en `salidas/` (excluida de git): `tablero_biosfera.html` y `diario_limpi
 Un modelo complejo solo entra en uso si le gana, en datos nuevos, a la regla simple.
 Hoy (fase 1) no le gana: la producción depende de variables que la base no registra.
 Por eso la prioridad es mejorar los **sentidos** (captura de datos), no el algoritmo.
+
+## Fuentes conectadas
+
+| Fuente | Dónde está | Qué aporta | Cómo se actualiza |
+|---|---|---|---|
+| Base de datos de planta | Drive de administrativo@ — "BASE DE DATOS BIOSFERA / turnos y asistencias.xlsx" | Producción diaria, despachos, novedades, asistencia | Descargar y pasar como primer argumento |
+| Relación de volquetas | Drive de administrativo@ — "2026_05_01 al 2026_11_26 Relación Volquetas .xlsx" | Toneladas de tierra por viaje | `--volquetas` |
+| Flujo de caja | Drive de administrativo@ — "FLUJO DE CAJA BIOSFERA 2026.xlsx" | Ingresos y egresos bancarios | `--flujo` |
+| Entradas del comprador | Correo de gerencia@ — "SOLICITUD FACTURACIÓN" de tesoreria@cimetales.com.co (PDF escaneado) | kg, precio y valor por material de cada entrega | Transcribir a `datos/privado/entradas_cimetales.csv` (formato en `cerebro/ventas.py`); cada entrada se valida contra su valor total |
+
+Las entradas del comprador son PDF escaneados de impresora de matriz: el OCR automático no es confiable,
+por eso se transcriben y se validan línea por línea (neto × precio = subtotal) y por total.
+
+Módulo `cerebro/ventas.py`: precio por material y mes, descomposición de la caída del precio promedio en
+efecto precio y efecto mezcla, y conciliación de los kg despachados por la planta contra los facturados por el comprador.

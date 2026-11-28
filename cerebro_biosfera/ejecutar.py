@@ -21,7 +21,7 @@ warnings.filterwarnings("ignore", module="openpyxl")
 from cerebro import alertas as al  # noqa: E402
 from cerebro import finanzas  # noqa: E402
 from cerebro import indicadores as ind  # noqa: E402
-from cerebro import ingesta, prediccion, spc, tablero  # noqa: E402
+from cerebro import ingesta, prediccion, spc, tablero, ventas  # noqa: E402
 
 
 def mejor_prediccion(ops, lectura):
@@ -50,6 +50,8 @@ def main():
     ap.add_argument("xlsx", nargs="?", help="Base de datos de la planta (.xlsx)")
     ap.add_argument("--volquetas", help="Relación de volquetas (.xlsx, hoja 'Ingreso Tierra')")
     ap.add_argument("--flujo", help="Flujo de caja (.xlsx)")
+    ap.add_argument("--entradas", default=os.path.join(os.path.dirname(os.path.abspath(__file__)), "datos", "privado", "entradas_cimetales.csv"),
+                    help="Entradas de almacén del comprador (.csv, ver cerebro/ventas.py)")
     ap.add_argument("--ejemplo", action="store_true", help="Usar datos simulados")
     ap.add_argument("--salida", default="salidas")
     args = ap.parse_args()
@@ -83,11 +85,22 @@ def main():
     if args.flujo:
         flujo = finanzas.leer_flujo(args.flujo)
         fin, cat = finanzas.resumen_mensual(flujo), finanzas.egresos_por_categoria(flujo)
-    alertas = al.generar(men, fin)
+    alu = dec = None
+    ventas_html = ""
+    if args.entradas and os.path.exists(args.entradas) and not args.ejemplo:
+        ent = ventas.leer_entradas(args.entradas)
+        kg, val, precio_fam = ventas.mensual_por_familia(ent)
+        meses = list(kg.index)
+        dec = ventas.descomposicion_precio(ent, meses[1:3], meses[-2:])
+        conc = ventas.conciliar_con_base(ent, lectura.diario)
+        alu = ventas.alerta_aluminio(ent, conc)
+        ventas_html = tablero.seccion_ventas(val, precio_fam, kg, dec, conc, alu, ventas.validar(ent))
+        conc.to_csv(os.path.join(args.salida, "conciliacion_despachos.csv"), index=False)
+    alertas = al.generar(men, fin, alu, dec)
 
     ruta = tablero.generar(lectura, men, cartas, precio_carta, wip, pred, rend, totales,
                            os.path.join(args.salida, "tablero_biosfera.html"),
-                           alertas=alertas, fin=fin, cat=cat)
+                           alertas=alertas, fin=fin, cat=cat, ventas_html=ventas_html)
 
     print(f"Días leídos: {len(lectura.diario)}  |  problemas de datos: {len(lectura.hallazgos)}")
     for a in alertas:

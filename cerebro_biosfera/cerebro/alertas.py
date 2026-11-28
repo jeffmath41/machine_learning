@@ -14,8 +14,18 @@ def _fmt(x, dec=0):
     return f"{x:,.{dec}f}".replace(",", "X").replace(".", ",").replace("X", ".")
 
 
-def generar(men: pd.DataFrame, fin: pd.DataFrame | None = None) -> list[dict]:
+def generar(men: pd.DataFrame, fin: pd.DataFrame | None = None, alu: dict | None = None,
+            dec: dict | None = None) -> list[dict]:
     alertas = []
+    if alu:
+        alertas.append({
+            "nivel": "alta",
+            "titulo": f"Aluminio despachado sin facturar después del {alu['ultima_entrada_con_aluminio']}: cerca de ${_fmt(alu['valor_estimado'] / 1e6)} M",
+            "dato": f"{alu['entradas_sin_aluminio']} entradas del comprador seguidas sin aluminio grueso ni lámina, aunque sus observaciones "
+                    f"registran tulas de ese material. La planta despachó unos {_fmt(alu['kg_no_facturados_despues'])} kg más de los que "
+                    f"el comprador facturó (antes la diferencia era {_fmt(100 * alu['dif_pct_antes'], 1)} %).",
+            "pregunta": "¿El aluminio se está liquidando aparte, quedó retenido o pendiente de pago? Pedir al comprador el estado "
+                        "por entrada. Estimación sujeta a confirmar."})
     m = men[men["dias_operativos"] >= 10]
 
     # 1. Precio por kg: últimos 2 meses vs. los 6 anteriores.
@@ -24,9 +34,13 @@ def generar(men: pd.DataFrame, fin: pd.DataFrame | None = None) -> list[dict]:
         reciente, base = p.iloc[-2:].mean(), p.iloc[-8:-2].mean()
         cambio = reciente / base - 1
         if cambio < -0.15:
+            causa = ""
+            if dec:
+                causa = (f" Con las entradas del comprador: ${_fmt(-dec['efecto_precio'])}/kg por menor precio de cada material y "
+                         f"${_fmt(-dec['efecto_mezcla'])}/kg por cambio de mezcla (salida del aluminio).")
             alertas.append({
                 "nivel": "alta", "titulo": f"El precio por kg despachado cayó {_fmt(-100 * cambio)} %",
-                "dato": f"Promedio de {', '.join(p.index[-2:])}: ${_fmt(reciente)}/kg frente a ${_fmt(base)}/kg en los seis meses anteriores.",
+                "dato": f"Promedio de {', '.join(p.index[-2:])}: ${_fmt(reciente)}/kg frente a ${_fmt(base)}/kg en los seis meses anteriores." + causa,
                 "pregunta": "¿Bajó el precio del comprador, cambió la mezcla (más acero y chatarra, menos cobre y aluminio) "
                             "o los despachos se están registrando con otro valor (neto de descuentos o abonos)?"})
 
