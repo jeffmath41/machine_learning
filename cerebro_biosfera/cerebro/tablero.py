@@ -339,7 +339,7 @@ el clasificado inflan esta curva: contrástela con un conteo físico de bodega a
 
 <h2>{n + 1}. Qué hacer esta semana</h2>
 <ol>
-<li>Pedir a C.I. Metales La Unión el estado de todo el aluminio entregado desde el 28 de septiembre (kg recibidos, liquidados y pendientes).</li>
+<li>Conciliar el material despachado que no aparece en las entradas recibidas (ver alerta de ventas).</li>
 <li>Reunión con el comprador sobre precios: revisar la caída por material y comparar con otro comprador.</li>
 <li>Revisar la organización de la mesa: con más personas se recupera menos por persona.</li>
 <li>Corregir en la base números y fechas guardados como texto, años mal digitados y la asistencia fechada en 2025.</li>
@@ -400,8 +400,7 @@ def seccion_ventas(val, precio, kg, dec, conc, alu, validacion) -> str:
                     f'la diferencia mediana es {_fmt(100 * alu["dif_pct_despues"])} %: unos <b>{_fmt(alu["kg_no_facturados_despues"])} kg</b> '
                     f'despachados que no aparecen en las entradas recibidas. Si fueran aluminio al precio reciente '
                     f'(${_fmt(alu["precio_aluminio_reciente"])}/kg), equivaldrían a cerca de <b>${_fmt(alu["valor_estimado"] / 1e6)} M</b>. '
-                    f'<br><i>Es una estimación: puede haber una liquidación aparte que no llegó a este correo. Pedir al comprador el '
-                    f'estado del aluminio entregado desde el 28 de septiembre.</i></div>')
+                    f'<br><i>Es una estimación. {html.escape(alu.get("nota") or "Verificar dónde se liquidó ese material antes de reclamar al comprador.")}</i></div>')
     return f"""
 <h2>Ventas por material (entradas del comprador, desde el correo)</h2>
 <p>{validacion['entradas']} entradas de almacén de C.I. Metales La Unión ({validacion['lineas']} líneas), transcritas de los PDF que

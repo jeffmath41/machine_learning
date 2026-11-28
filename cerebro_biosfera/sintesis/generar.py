@@ -20,9 +20,10 @@ TIPOS_REL = {
     "habilita": ({"fortaleza"}, {"accion"}),
     "resuelve": ({"accion"}, {"mejorable"}),
 }
-# RF8: palabras que delatan nombres de personas que aparecen en las fuentes.
-NOMBRES_PROHIBIDOS = ["Jhon", "Gloria", "Maribel", "Yolanda", "Valentina", "Dairon", "Oscar Orlando",
-                      "Héctor", "Hector", "Arsenio", "Oswald", "Adrian", "Adrián", "Kevin", "Jairo"]
+# RF8: nombres de personas que no pueden aparecer (lista privada, fuera de git).
+_RUTA_NOMBRES = AQUI.parent / "datos" / "privado" / "nombres_prohibidos.txt"
+NOMBRES_PROHIBIDOS = ([x.strip() for x in _RUTA_NOMBRES.read_text(encoding="utf-8").splitlines() if x.strip()]
+                      if _RUTA_NOMBRES.exists() else [])
 
 
 class ErrorSpec(Exception):

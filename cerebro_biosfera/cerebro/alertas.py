@@ -24,8 +24,7 @@ def generar(men: pd.DataFrame, fin: pd.DataFrame | None = None, alu: dict | None
             "dato": f"{alu['entradas_sin_aluminio']} entradas del comprador seguidas sin aluminio grueso ni lámina, aunque sus observaciones "
                     f"registran tulas de ese material. La planta despachó unos {_fmt(alu['kg_no_facturados_despues'])} kg más de los que "
                     f"el comprador facturó (antes la diferencia era {_fmt(100 * alu['dif_pct_antes'], 1)} %).",
-            "pregunta": "¿El aluminio se está liquidando aparte, quedó retenido o pendiente de pago? Pedir al comprador el estado "
-                        "por entrada. Estimación sujeta a confirmar."})
+            "pregunta": alu.get("nota") or "Verificar con el comprador y con las demás empresas del grupo dónde se liquidó ese material antes de reclamar. Estimación sujeta a confirmar."})
     m = men[men["dias_operativos"] >= 10]
 
     # 1. Precio por kg: últimos 2 meses vs. los 6 anteriores.

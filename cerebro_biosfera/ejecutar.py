@@ -94,6 +94,9 @@ def main():
         dec = ventas.descomposicion_precio(ent, meses[1:3], meses[-2:])
         conc = ventas.conciliar_con_base(ent, lectura.diario)
         alu = ventas.alerta_aluminio(ent, conc)
+        nota = os.path.join(os.path.dirname(args.entradas), "nota_aluminio.txt")
+        if alu and os.path.exists(nota):
+            alu["nota"] = open(nota, encoding="utf-8").read().strip()
         ventas_html = tablero.seccion_ventas(val, precio_fam, kg, dec, conc, alu, ventas.validar(ent))
         conc.to_csv(os.path.join(args.salida, "conciliacion_despachos.csv"), index=False)
     alertas = al.generar(men, fin, alu, dec)
