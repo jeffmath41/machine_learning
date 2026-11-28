@@ -21,7 +21,7 @@ warnings.filterwarnings("ignore", module="openpyxl")
 from cerebro import alertas as al  # noqa: E402
 from cerebro import finanzas  # noqa: E402
 from cerebro import indicadores as ind  # noqa: E402
-from cerebro import ingesta, prediccion, spc, tablero, ventas  # noqa: E402
+from cerebro import ingesta, legal, prediccion, spc, tablero, ventas  # noqa: E402
 
 
 def mejor_prediccion(ops, lectura):
@@ -97,10 +97,12 @@ def main():
         ventas_html = tablero.seccion_ventas(val, precio_fam, kg, dec, conc, alu, ventas.validar(ent))
         conc.to_csv(os.path.join(args.salida, "conciliacion_despachos.csv"), index=False)
     alertas = al.generar(men, fin, alu, dec)
+    ruta_legal = os.path.join(os.path.dirname(os.path.abspath(__file__)), "datos", "privado", "pendientes_legales.csv")
+    legal_html = legal.seccion_html(legal.leer(ruta_legal)) if os.path.exists(ruta_legal) and not args.ejemplo else ""
 
     ruta = tablero.generar(lectura, men, cartas, precio_carta, wip, pred, rend, totales,
                            os.path.join(args.salida, "tablero_biosfera.html"),
-                           alertas=alertas, fin=fin, cat=cat, ventas_html=ventas_html)
+                           alertas=alertas, fin=fin, cat=cat, ventas_html=ventas_html, legal_html=legal_html)
 
     print(f"Días leídos: {len(lectura.diario)}  |  problemas de datos: {len(lectura.hallazgos)}")
     for a in alertas:

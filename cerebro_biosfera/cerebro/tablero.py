@@ -158,7 +158,7 @@ def grafica_productividad(men: pd.DataFrame) -> str:
 
 
 def generar(lectura, men, cartas, precio_carta, wip, pred, rend, totales, ruta_salida,
-            alertas=None, fin=None, cat=None, ventas_html=""):
+            alertas=None, fin=None, cat=None, ventas_html="", legal_html=""):
     alertas = alertas or []
     hallazgos = Counter(h.tipo for h in lectura.hallazgos)
     meses_llenos = men[men["dias_operativos"] >= 15]
@@ -326,6 +326,7 @@ Un punto por fuera, o una racha larga a un solo lado, es una <b>señal</b> que m
 el clasificado inflan esta curva: contrástela con un conteo físico de bodega antes de sacar conclusiones.</p>
 <img alt="Material en proceso" src="{grafica_wip(wip)}">
 {ventas_html}
+{legal_html}
 {fin_html}
 
 <h2>{n}. Predicción: ¿cuánto recuperamos mañana?</h2>
