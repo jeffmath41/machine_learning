@@ -2,3 +2,9 @@ __pycache__/
 *.pyc
 .venv/
 .ipynb_checkpoints/
+
+# Datos reales y salidas del cerebro: NUNCA al repositorio
+cerebro_biosfera/salidas/
+cerebro_biosfera/datos/privado/
+*.xlsx
+*.xls

@@ -1,24 +1,17 @@
-# El Cerebro de la Empresa — código y capítulos
+# El Cerebro de la Empresa — código, capítulos y aplicación
 
-Repositorio de trabajo del libro **El Cerebro de la Empresa: De las redes neuronales a las organizaciones que aprenden** (Jeff y Manuel López Sheriff).
-
-Cada capítulo técnico trae ejemplos de Python escritos desde cero con NumPy, para que cualquier gerente pueda leerlos línea por línea.
-
-## Estructura
+Repositorio de trabajo del libro **El Cerebro de la Empresa: De las redes neuronales a las organizaciones que aprenden** (Jeff y Manuel López Sheriff) y de su aplicación real en el grupo Biosfera.
 
 | Carpeta | Contenido |
 |---|---|
 | `libro/` | Capítulos en Markdown y Word (.docx) |
 | `capitulo_03_capas_ocultas/` | Perceptrón vs. capa oculta (XOR), zona óptima de un proceso, mapa de la red informal |
-
-## Cómo correr los ejemplos
+| `cerebro_biosfera/` | Cerebro de la planta Acopi: ingesta y calidad de datos, cartas de control, predicción y tablero |
 
 ```bash
 pip install -r requirements.txt
-cd capitulo_03_capas_ocultas
-python 01_xor_perceptron_vs_capa_oculta.py
-python 02_zona_optima_proceso.py      # genera zona_optima.png
-python 03_red_informal.py
+cd capitulo_03_capas_ocultas && python 01_xor_perceptron_vs_capa_oculta.py
+cd ../cerebro_biosfera && python ejecutar.py --ejemplo
 ```
 
-Todos los datos de los ejemplos son **simulados o ficticios** con fines didácticos.
+Los datos de los ejemplos del libro son simulados. Los datos reales de la planta no se versionan.
