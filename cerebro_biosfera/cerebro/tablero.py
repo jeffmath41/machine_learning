@@ -158,7 +158,7 @@ def grafica_productividad(men: pd.DataFrame) -> str:
 
 
 def generar(lectura, men, cartas, precio_carta, wip, pred, rend, totales, ruta_salida,
-            alertas=None, fin=None, cat=None, ventas_html="", legal_html=""):
+            alertas=None, fin=None, cat=None, ventas_html="", legal_html="", economia_html=""):
     alertas = alertas or []
     hallazgos = Counter(h.tipo for h in lectura.hallazgos)
     meses_llenos = men[men["dias_operativos"] >= 15]
@@ -326,6 +326,7 @@ Un punto por fuera, o una racha larga a un solo lado, es una <b>señal</b> que m
 el clasificado inflan esta curva: contrástela con un conteo físico de bodega antes de sacar conclusiones.</p>
 <img alt="Material en proceso" src="{grafica_wip(wip)}">
 {ventas_html}
+{economia_html}
 {legal_html}
 {fin_html}
 
@@ -417,4 +418,28 @@ ${_fmt(dec['precio_base'])} a ${_fmt(dec['precio_actual'])} por kg (−${_fmt(-d
 a {_fmt(100 * dec['peso_aluminio_actual'], 1)} %.</p>
 <p><b>Precio pagado por kg, por material y mes:</b></p>{tabla_precios}
 <p><b>Totales facturados por el comprador:</b></p>{tabla_tot}
+"""
+
+
+def seccion_economia(t: pd.DataFrame, esc: dict) -> str:
+    vista = t[["kg_recuperado", "ventas", "costo_variable", "costo_fijo", "venta_por_kg", "egreso_por_kg", "margen_por_kg"]].copy()
+    vista.columns = ["kg recuperados", "ventas al banco $", "costo variable $", "costo fijo $", "venta/kg $", "egreso/kg $", "margen/kg $"]
+    filas = "".join(
+        f"<tr><td>{html.escape(k)}</td><td>${_fmt(v['venta_por_kg'])}</td><td>${_fmt(v['contribucion_por_kg'])}</td>"
+        f"<td>{_fmt(v['equilibrio_kg_dia'])} kg</td><td>{_fmt(v['real_kg_dia'])} kg</td>"
+        f"<td>{'−' if v['resultado_mes_real'] < 0 else '+'}${_fmt(abs(v['resultado_mes_real']) / 1e6, 1)} M</td>"
+        f"<td>{'−' if v['resultado_mes_a_5t_dia'] < 0 else '+'}${_fmt(abs(v['resultado_mes_a_5t_dia']) / 1e6, 1)} M</td></tr>"
+        for k, v in esc.items())
+    ref = next(iter(esc.values()))
+    return f"""
+<h2>Economía unitaria: ¿cuántos kg hacen falta para no perder plata?</h2>
+<p>Costo variable = tierra + volquetas y fletes (≈ ${_fmt(ref['costo_var_por_kg'])} por kg recuperado). Costo fijo = el resto de egresos
+bancarios (≈ ${_fmt(ref['costo_fijo_mes'] / 1e6)} M al mes en {', '.join(ref['meses'])}). La venta por kg recuperado sale del dinero que
+entró al banco; el escenario sin aluminio ajusta ese valor con la caída del precio promedio medida en las entradas del comprador.</p>
+<table><thead><tr><th>Escenario</th><th>Venta/kg</th><th>Contribución/kg</th><th>Equilibrio</th><th>Producción real</th>
+<th>Resultado mensual real</th><th>Resultado a 5 t/día</th></tr></thead><tbody>{filas}</tbody></table>
+<div class="nota">Con aluminio, la planta está cerca del equilibrio y a 5 t/día dejaría utilidad. <b>Sin el ingreso del aluminio,
+no alcanza el equilibrio ni a 5 t/día.</b> Producir más no resuelve el problema si el material de mayor valor no se vende a nombre
+de Biosfera. Los costos fijos incluyen egresos sin clasificar que pueden no ser de la planta: el equilibrio real puede ser menor.</div>
+<details><summary>Ver tabla mensual</summary>{_tabla(vista, {c: _fmt for c in vista.columns})}</details>
 """

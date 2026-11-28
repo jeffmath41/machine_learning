@@ -15,8 +15,19 @@ def _fmt(x, dec=0):
 
 
 def generar(men: pd.DataFrame, fin: pd.DataFrame | None = None, alu: dict | None = None,
-            dec: dict | None = None) -> list[dict]:
+            dec: dict | None = None, esc: dict | None = None) -> list[dict]:
     alertas = []
+    if esc:
+        con, sin = list(esc.values())[:2]
+        if sin["equilibrio_kg_dia"] > 5000:
+            alertas.append({
+                "nivel": "alta",
+                "titulo": f"Sin el ingreso del aluminio el equilibrio sube a {_fmt(sin['equilibrio_kg_dia'])} kg/día",
+                "dato": f"Con la mezcla de {', '.join(con['meses'])} el equilibrio es {_fmt(con['equilibrio_kg_dia'])} kg/día "
+                        f"(producción real {_fmt(con['real_kg_dia'])}). Con el precio sin aluminio, ni a 5 t/día se cubren los costos "
+                        f"({'−' if sin['resultado_mes_a_5t_dia'] < 0 else '+'}${_fmt(abs(sin['resultado_mes_a_5t_dia']) / 1e6, 1)} M al mes).",
+                "pregunta": "Antes de aumentar producción, asegurar que el material de mayor valor se venda a nombre de Biosfera "
+                            "y clasificar los egresos para saber el costo fijo real."})
     if alu:
         alertas.append({
             "nivel": "alta",
