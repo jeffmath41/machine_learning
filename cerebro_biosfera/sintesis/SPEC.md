@@ -6,12 +6,12 @@
 
 | Campo | Valor |
 |---|---|
-| Versión | 1.1 (incorpora S11) |
-| Fecha | 2026-11-28 |
+| Versión | 1.18 (fuentes S1–S23: planta, app, banco, comprador, chats, correo y Drive de administración) |
+| Fecha | 2026-11-29 |
 | Alcance | Biosfera S.A.S. E.S.P., planta de Acopi (Yumbo) |
 | Periodo de datos | Diciembre 2025 – noviembre 2026 |
 | Dueño | Gerencia |
-| Estado | Implementado (v1) |
+| Estado | Implementado y en actualización semanal |
 
 ---
 
@@ -136,7 +136,7 @@ Hemisferios (del mapa "Cerebro Central de Biosfera"): H1 Legal y ambiental, H2 L
 | 2 | `grafo.json` con hemisferios, fortalezas, mejorables, acciones y aristas | Hecho |
 | 3 | `generar.py`: validación (RF1–RF3, RF8), DOT/SVG/PNG (RF4, RF7), Mermaid y tabla (RF5, RF6) | Hecho |
 | 4 | `SINTESIS.md` con texto y marcadores | Hecho |
-| 5 | Revisión de aceptación (§7) | Hecho en v1 |
+| 5 | Revisión de aceptación (§7) | Hecho en cada versión (generar.py valida RF1–RF8) |
 | 6 | Fase 2: nodos del grupo (CITS, Ser Ecológicos, SavIA, BSF) | Pendiente |
 
 ## 9. Regeneración
