@@ -44,7 +44,10 @@ def generar(men: pd.DataFrame, fin: pd.DataFrame | None = None, alu: dict | None
     if alu:
         alertas.append({
             "nivel": "alta",
-            "titulo": f"Aluminio que no aparece en las entradas de Biosfera después del {alu['ultima_entrada_con_aluminio']}: cerca de ${_fmt(alu['valor_estimado'] / 1e6)} M",
+            "titulo": (f"Aluminio limpio clasificado desde el {alu['medido']['desde']} que no aparece en las entradas de Biosfera: "
+                       f"{_fmt((alu['medido']['kg_grueso'] + alu['medido']['kg_lamina']) / 1000, 1)} t, cerca de ${_fmt(alu['medido']['valor'] / 1e6)} M"
+                       if alu.get("medido") else
+                       f"Aluminio que no aparece en las entradas de Biosfera después del {alu['ultima_entrada_con_aluminio']}: cerca de ${_fmt(alu['valor_estimado'] / 1e6)} M"),
             "dato": f"{alu['entradas_sin_aluminio']} entradas del comprador seguidas sin aluminio grueso ni lámina, aunque sus observaciones "
                     f"registran tulas de ese material. La planta despachó unos {_fmt(alu['kg_no_facturados_despues'])} kg más de los que "
                     f"el comprador facturó (antes la diferencia era {_fmt(100 * alu['dif_pct_antes'], 1)} %).",

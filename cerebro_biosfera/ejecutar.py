@@ -97,6 +97,10 @@ def main():
         nota = os.path.join(os.path.dirname(args.entradas), "nota_aluminio.txt")
         if alu and os.path.exists(nota):
             alu["nota"] = open(nota, encoding="utf-8").read().strip()
+        medido = os.path.join(os.path.dirname(args.entradas), "aluminio_medido.json")
+        if alu and os.path.exists(medido):
+            import json
+            alu["medido"] = json.load(open(medido, encoding="utf-8"))
         ventas_html = tablero.seccion_ventas(val, precio_fam, kg, dec, conc, alu, ventas.validar(ent))
         conc.to_csv(os.path.join(args.salida, "conciliacion_despachos.csv"), index=False)
     economia_html, esc = "", None
