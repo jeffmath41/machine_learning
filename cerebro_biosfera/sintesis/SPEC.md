@@ -47,6 +47,7 @@ Cada afirmación cuantitativa de la síntesis debe citar una de estas fuentes po
 | S9 | Licencia ambiental CVC y Plan de Saneamiento 01-PL-25 | Drive gerencia@ |
 | S10 | Costos de importación del separador Eddy current | Drive gerencia@ |
 | S12 | Análisis de costos Biosfera (presupuesto de la operación ordinaria) | Archivo cargado → `datos/privado/presupuesto_ordinario.json` |
+| S17 | Chat de WhatsApp con la administración de Biosfera (may–nov 2026) | Archivo cargado; solo hechos de negocio |
 | S16 | Chat de WhatsApp del grupo "Gerencia corporaciones" (mar–nov 2026) | Archivo cargado; solo hechos de negocio |
 | S15 | Información directa de gerencia en la conversación (29-nov-2026) | Conversación; cifras en datos privados |
 | S14 | Chats de WhatsApp del director técnico y de contabilidad Corporación/CITS (ago–nov 2026) | Archivos cargados; solo hechos de negocio |
