@@ -47,6 +47,7 @@ Cada afirmación cuantitativa de la síntesis debe citar una de estas fuentes po
 | S9 | Licencia ambiental CVC y Plan de Saneamiento 01-PL-25 | Drive gerencia@ |
 | S10 | Costos de importación del separador Eddy current | Drive gerencia@ |
 | S12 | Análisis de costos Biosfera (presupuesto de la operación ordinaria) | Archivo cargado → `datos/privado/presupuesto_ordinario.json` |
+| S23 | Correo de administrativo@ (sep–nov 2026): DIAN, seguridad social, MinTrabajo, CAM, Sidoc, cotizaciones | Correo administrativo@; solo hechos de negocio |
 | S22 | Tiquetes de báscula de Sidoc enviados por correo (ingreso de tierra) | Correo gerencia@ |
 | S21 | App de captura de planta (AppSheet «BIOSFERA 2026»: clasificación por material, producción, maquinaria, tierra) y contratos de clasificación | Drive administrativo@ |
 | S20 | Facturas de compra causadas en el software contable (carpeta de Drive de administrativo@) | Drive administrativo@ |
