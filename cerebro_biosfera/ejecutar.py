@@ -111,7 +111,7 @@ def main():
         meses_plan = [m for m in fin.index if men.loc[m, "dias_operativos"] >= 15][:4]
         comp = presupuesto.comparar(presupuesto.leer(ruta_plan), men, fin, cat, meses_plan)
         presupuesto_html = tablero.seccion_presupuesto(comp)
-    alertas = al.generar(men, fin, alu, dec, esc)
+    alertas = al.generar(men, fin, alu, dec, esc, cat)
     ruta_legal = os.path.join(os.path.dirname(os.path.abspath(__file__)), "datos", "privado", "pendientes_legales.csv")
     legal_html = legal.seccion_html(legal.leer(ruta_legal)) if os.path.exists(ruta_legal) and not args.ejemplo else ""
 

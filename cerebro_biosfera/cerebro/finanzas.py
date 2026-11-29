@@ -20,14 +20,25 @@ import pandas as pd
 COMPRADORES = ("UNION", "UNIÓN", "CORPORACION INTERNACIONAL", "C.I ")
 
 CATEGORIAS_EGRESO = [
+    ("Retiros de efectivo", ("RETIRO",)),
+    ("Compra de material para procesar", ("MANIZAL", "COMPRA MATERIAL", "MATERIAL ")),
     ("Tierra (materia prima)", ("SIDOC", "TIERRA")),
     ("Volquetas y fletes", ("VOLQU", "FLETE", "DISPOSI", "ACARREO", "TRANSPORTE")),
     ("Nómina y seguridad social", ("NOMINA", "NÓMINA", "QUINCENA", "PLANILLA", "APORTES", "LIQUIDACI", "PRIMA")),
-    ("Arriendo y servicios", ("ARRIEND", "EMCALI", "ENERGIA", "ENERGÍA", "AGUA", "CELSIA", "INTERNET")),
-    ("Mantenimiento y repuestos", ("MECÁNI", "MECANI", "REPUEST", "SOLDAD", "TORNO", "RODAMIENTO", "PIÑON", "PIÑÓN")),
+    ("Alquiler de maquinaria", ("TRAKKOR", "RETROEX", "RETRO ", "MINICARGADOR", "MINI ", "MINI CARGADOR", "MONTACARG",
+                                "MONTACRAG", "PAJARITA", "ALQUILER MAQ")),
+    ("Arriendo y servicios", ("ARRIEND", "ARRIEDO", "ALQUILER", "CANON", "BODEGA", "LOTE", "EMCALI", "ENERGIA", "ENERGÍA",
+                              "AGUA", "CELSIA", "INTERNET", "SERVICIOS PUBLICOS")),
+    ("Mantenimiento y repuestos", ("MECÁNI", "MECANI", "REPUEST", "SOLDAD", "TORNO", "RODAMIENTO", "PIÑON", "PIÑÓN",
+                                   "TALLER", "VARIADOR", "TOLVA", "BASCULA", "BÁSCULA", "MANTENIMIENTO", "FERRETER", "BANDA")),
+    ("Honorarios, asesorías y trámites", ("HONORARIO", "ASESOR", "SERVICIOS PROFESIONALES", "LICENCIA", "LICNECIA",
+                                          "CAMARA DE COMERCIO", "CÁMARA DE COMERCIO", "CUENTA DE COBRO")),
+    ("Dotación, SST y bienestar", ("DOTACI", "CAFETER", "EPP", "BOTIQU", "EXAMEN", "PSICOSENSO", "REFRIGERIO", "ALMUERZO")),
+    ("Viajes y viáticos", ("VIAJE", "VIATICO", "VIÁTICO", "PEAJE", "PASAJE", "VUELO", "HOTEL")),
     ("Préstamos e intereses", ("PRESTAM", "PRÉSTAM", "CREDITO", "CRÉDITO", "INTERES")),
     ("Combustible (ACPM)", ("ACPM", "GASOLINA", "COMBUSTIBLE", "DIESEL", "TERPEL")),
-    ("Impuestos y contabilidad", ("DIAN", "RETENCI", "IVA", "ICA", "CONTAB", "4X1000", "GMF")),
+    ("Impuestos y contabilidad", ("DIAN", "RETENCI", "RETNCI", "IVA", "ICA", "CONTAB", "4X1000", "GMF", "RENTA", "EXOGENA")),
+    ("Abonos y saldos a terceros (sin detalle)", ("ABONO", "SALDO", "FACTURA", "FACT-", "FACT ")),
 ]
 
 

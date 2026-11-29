@@ -15,8 +15,21 @@ def _fmt(x, dec=0):
 
 
 def generar(men: pd.DataFrame, fin: pd.DataFrame | None = None, alu: dict | None = None,
-            dec: dict | None = None, esc: dict | None = None) -> list[dict]:
+            dec: dict | None = None, esc: dict | None = None, cat: pd.DataFrame | None = None) -> list[dict]:
     alertas = []
+    if cat is not None and len(cat):
+        tot = cat.values.sum()
+        sin_soporte = [c for c in ("Retiros de efectivo", "Abonos y saldos a terceros (sin detalle)", "Otros (sin clasificar)") if c in cat]
+        monto = float(cat[sin_soporte].values.sum()) if sin_soporte else 0.0
+        if tot and monto / tot > 0.15:
+            ret = float(cat["Retiros de efectivo"].sum()) if "Retiros de efectivo" in cat else 0.0
+            alertas.append({
+                "nivel": "alta",
+                "titulo": f"{_fmt(100 * monto / tot)} % de los egresos bancarios no tiene soporte de destino",
+                "dato": f"Retiros de efectivo ${_fmt(ret / 1e6, 1)} M, abonos sin detalle y egresos sin categoría: ${_fmt(monto / 1e6, 1)} M "
+                        f"de ${_fmt(tot / 1e6, 1)} M en {cat.index[0]} a {cat.index[-1]}.",
+                "pregunta": "¿En qué se gastó el efectivo retirado? Cada retiro debería cruzarse con la caja menor y sus facturas; "
+                            "los pagos a personas, por transferencia con soporte."})
     if esc:
         con, sin = list(esc.values())[:2]
         if sin["equilibrio_kg_dia"] > 5000:
