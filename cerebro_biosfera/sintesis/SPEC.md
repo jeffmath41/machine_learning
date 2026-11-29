@@ -6,7 +6,7 @@
 
 | Campo | Valor |
 |---|---|
-| Versión | 1.18 (fuentes S1–S23: planta, app, banco, comprador, chats, correo y Drive de administración) |
+| Versión | 1.20 (fuentes S1–S24: planta, app, banco, comprador, chats, correo y Drive de administración) |
 | Fecha | 2026-11-29 |
 | Alcance | Biosfera S.A.S. E.S.P., planta de Acopi (Yumbo) |
 | Periodo de datos | Diciembre 2025 – noviembre 2026 |
@@ -47,6 +47,7 @@ Cada afirmación cuantitativa de la síntesis debe citar una de estas fuentes po
 | S9 | Licencia ambiental CVC y Plan de Saneamiento 01-PL-25 | Drive gerencia@ |
 | S10 | Costos de importación del separador Eddy current | Drive gerencia@ |
 | S12 | Análisis de costos Biosfera (presupuesto de la operación ordinaria) | Archivo cargado → `datos/privado/presupuesto_ordinario.json` |
+| S24 | Notificaciones del banco (Banco Caja Social, cuenta *5034, 31-ago a 27-nov-2026) | Mensajes enviados por gerencia → `datos/privado/banco_5034_movimientos.csv` |
 | S23 | Correo de administrativo@ (sep–nov 2026): DIAN, seguridad social, MinTrabajo, CAM, Sidoc, cotizaciones | Correo administrativo@; solo hechos de negocio |
 | S22 | Tiquetes de báscula de Sidoc enviados por correo (ingreso de tierra) | Correo gerencia@ |
 | S21 | App de captura de planta (AppSheet «BIOSFERA 2026»: clasificación por material, producción, maquinaria, tierra) y contratos de clasificación | Drive administrativo@ |
