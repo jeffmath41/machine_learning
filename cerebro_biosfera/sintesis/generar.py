@@ -120,7 +120,7 @@ def dot(g, nodos, camino, aristas_criticas):
     estilos = {"causa": 'color="#9d0208"', "impide": 'color="#9d0208", style=dashed',
                "mitiga": 'color="#2d6a4f", style=dotted', "habilita": 'color="#2d6a4f", style=dashed',
                "resuelve": 'color="#1d4e89"'}
-    lineas = ['digraph Biosfera {', '  graph [rankdir=LR, fontname="Helvetica", fontsize=11, nodesep=0.25, ranksep=0.9, '
+    lineas = ['digraph Biosfera {', '  graph [rankdir=LR, newrank=true, fontname="Helvetica", fontsize=11, nodesep=0.25, ranksep=0.9, '
               'label="Biosfera - fortalezas (verde), puntos mejorables (rojo/naranja) y acciones (azul). '
               f'Corte {cargar()["meta"]["fecha_corte"]}", labelloc=t];',
               '  node [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=10];',
