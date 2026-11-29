@@ -395,7 +395,7 @@ def seccion_ventas(val, precio, kg, dec, conc, alu, validacion) -> str:
     cambios = ", ".join(f"{f} {'+' if v >= 0 else ''}{_fmt(100 * v)} %" for f, v in dec["cambio_precio_por_familia"].items())
     alu_html = ""
     if alu:
-        alu_html = (f'<div class="alerta"><b>Después del {alu["ultima_entrada_con_aluminio"]} el comprador no ha facturado aluminio '
+        alu_html = (f'<div class="alerta"><b>Después del {alu["ultima_entrada_con_aluminio"]} el comprador no ha liquidado a Biosfera aluminio '
                     f'grueso ni lámina</b> ({alu["entradas_sin_aluminio"]} entradas seguidas), aunque las observaciones de esas mismas '
                     f'entradas siguen registrando tulas de "GRUESO FRAG" y "LAMINA FRAG". Hasta septiembre, los kg que despacha la planta y '
                     f'los que factura el comprador coincidían (diferencia mediana {_fmt(100 * alu["dif_pct_antes"], 1)} %); desde entonces '
