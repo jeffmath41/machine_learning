@@ -21,7 +21,7 @@ warnings.filterwarnings("ignore", module="openpyxl")
 from cerebro import alertas as al  # noqa: E402
 from cerebro import finanzas  # noqa: E402
 from cerebro import indicadores as ind  # noqa: E402
-from cerebro import economia, ingesta, legal, prediccion, spc, tablero, ventas  # noqa: E402
+from cerebro import economia, ingesta, legal, prediccion, presupuesto, spc, tablero, ventas  # noqa: E402
 
 
 def mejor_prediccion(ops, lectura):
@@ -105,13 +105,19 @@ def main():
         ref = [m for m in t_eco.index if t_eco.loc[m, "dias_operativos"] >= 15][:4]
         esc = economia.escenarios(t_eco, ref, dec["precio_actual"] / dec["precio_base"])
         economia_html = tablero.seccion_economia(t_eco, esc)
+    presupuesto_html = ""
+    ruta_plan = os.path.join(os.path.dirname(os.path.abspath(__file__)), "datos", "privado", "presupuesto_ordinario.json")
+    if fin is not None and len(fin) >= 4 and os.path.exists(ruta_plan) and not args.ejemplo:
+        meses_plan = [m for m in fin.index if men.loc[m, "dias_operativos"] >= 15][:4]
+        comp = presupuesto.comparar(presupuesto.leer(ruta_plan), men, fin, cat, meses_plan)
+        presupuesto_html = tablero.seccion_presupuesto(comp)
     alertas = al.generar(men, fin, alu, dec, esc)
     ruta_legal = os.path.join(os.path.dirname(os.path.abspath(__file__)), "datos", "privado", "pendientes_legales.csv")
     legal_html = legal.seccion_html(legal.leer(ruta_legal)) if os.path.exists(ruta_legal) and not args.ejemplo else ""
 
     ruta = tablero.generar(lectura, men, cartas, precio_carta, wip, pred, rend, totales,
                            os.path.join(args.salida, "tablero_biosfera.html"),
-                           alertas=alertas, fin=fin, cat=cat, ventas_html=ventas_html, legal_html=legal_html, economia_html=economia_html)
+                           alertas=alertas, fin=fin, cat=cat, ventas_html=ventas_html, legal_html=legal_html, economia_html=economia_html, presupuesto_html=presupuesto_html)
 
     print(f"Días leídos: {len(lectura.diario)}  |  problemas de datos: {len(lectura.hallazgos)}")
     for a in alertas:

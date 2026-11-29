@@ -158,7 +158,7 @@ def grafica_productividad(men: pd.DataFrame) -> str:
 
 
 def generar(lectura, men, cartas, precio_carta, wip, pred, rend, totales, ruta_salida,
-            alertas=None, fin=None, cat=None, ventas_html="", legal_html="", economia_html=""):
+            alertas=None, fin=None, cat=None, ventas_html="", legal_html="", economia_html="", presupuesto_html=""):
     alertas = alertas or []
     hallazgos = Counter(h.tipo for h in lectura.hallazgos)
     meses_llenos = men[men["dias_operativos"] >= 15]
@@ -327,6 +327,7 @@ el clasificado inflan esta curva: contrástela con un conteo físico de bodega a
 <img alt="Material en proceso" src="{grafica_wip(wip)}">
 {ventas_html}
 {economia_html}
+{presupuesto_html}
 {legal_html}
 {fin_html}
 
@@ -442,4 +443,29 @@ entró al banco; el escenario sin aluminio ajusta ese valor con la caída del pr
 no alcanza el equilibrio ni a 5 t/día.</b> Producir más no resuelve el problema si el material de mayor valor no se vende a nombre
 de Biosfera. Los costos fijos incluyen egresos sin clasificar que pueden no ser de la planta: el equilibrio real puede ser menor.</div>
 <details><summary>Ver tabla mensual</summary>{_tabla(vista, {c: _fmt for c in vista.columns})}</details>
+"""
+
+
+def seccion_presupuesto(comp: dict) -> str:
+    t = comp["tabla"].copy()
+    t.columns = ["plan / mes $", "real / mes $", "diferencia $"]
+    r = comp["resumen"]
+    errores = "".join(f"<li>{html.escape(e)}</li>" for e in comp["errores"])
+    return f"""
+<h2>Plan vs real: estructura de costos</h2>
+<p>Presupuesto de la operación ordinaria frente al promedio real de {', '.join(r['meses'])} (banco y planta).</p>
+<table><thead><tr><th></th><th>Plan</th><th>Real</th></tr></thead><tbody>
+<tr><td>kg {html.escape(r['base_kg'])}s al mes</td><td>{_fmt(r['kg_plan'])}</td><td>{_fmt(r['kg_real'])}</td></tr>
+<tr><td>Precio por kg</td><td>${_fmt(r['precio_plan'])}</td><td>${_fmt(r['precio_real'])}</td></tr>
+<tr><td>Ingreso al mes</td><td>${_fmt(r['ingreso_plan'] / 1e6, 1)} M</td><td>${_fmt(r['ingreso_real'] / 1e6, 1)} M</td></tr>
+<tr><td>Costo al mes</td><td>${_fmt(r['costo_plan'] / 1e6, 1)} M</td><td>${_fmt(r['costo_real'] / 1e6, 1)} M</td></tr>
+<tr><td>Margen operacional</td><td>{_fmt(100 * r['margen_plan'])} %</td><td>{_fmt(100 * r['margen_real'])} %</td></tr>
+<tr><td>Costo fijo implícito</td><td>${_fmt(r['fijo_plan'] / 1e6, 1)} M</td><td>ver economía unitaria</td></tr>
+<tr><td>Equilibrio</td><td>{_fmt(r['equilibrio_plan_kg_dia'])} kg/día</td><td>ver economía unitaria</td></tr>
+</tbody></table>
+<p><b>Por categoría (promedio mensual):</b></p>
+{_tabla(t, {c: _fmt for c in t.columns})}
+<div class="nota">El precio se cumplió; lo que no se cumplió es el volumen y la estructura de costos. Las partidas sin presupuesto
+(impuestos y contabilidad, egresos sin clasificar) y la nómina por encima del plan explican la diferencia.</div>
+<details><summary>Errores encontrados en el archivo de presupuesto</summary><ul>{errores}</ul></details>
 """

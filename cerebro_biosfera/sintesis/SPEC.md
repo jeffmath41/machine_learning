@@ -46,6 +46,7 @@ Cada afirmación cuantitativa de la síntesis debe citar una de estas fuentes po
 | S8 | Relación de cuentas por pagar y caja menor | Archivos cargados (corte aprox. abr–oct 2026) |
 | S9 | Licencia ambiental CVC y Plan de Saneamiento 01-PL-25 | Drive gerencia@ |
 | S10 | Costos de importación del separador Eddy current | Drive gerencia@ |
+| S12 | Análisis de costos Biosfera (presupuesto de la operación ordinaria) | Archivo cargado → `datos/privado/presupuesto_ordinario.json` |
 | S11 | Chat de WhatsApp del grupo "Gerencia Biosfera" (may–nov 2026) | Archivo cargado; solo hechos de negocio, sin nombres de personas |
 
 ## 4. Modelo de datos del grafo

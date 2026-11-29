@@ -26,6 +26,7 @@ CATEGORIAS_EGRESO = [
     ("Arriendo y servicios", ("ARRIEND", "EMCALI", "ENERGIA", "ENERGÍA", "AGUA", "CELSIA", "INTERNET")),
     ("Mantenimiento y repuestos", ("MECÁNI", "MECANI", "REPUEST", "SOLDAD", "TORNO", "RODAMIENTO", "PIÑON", "PIÑÓN")),
     ("Préstamos e intereses", ("PRESTAM", "PRÉSTAM", "CREDITO", "CRÉDITO", "INTERES")),
+    ("Combustible (ACPM)", ("ACPM", "GASOLINA", "COMBUSTIBLE", "DIESEL", "TERPEL")),
     ("Impuestos y contabilidad", ("DIAN", "RETENCI", "IVA", "ICA", "CONTAB", "4X1000", "GMF")),
 ]
 
